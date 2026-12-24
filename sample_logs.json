@@ -1,0 +1,38 @@
+{
+  "INC-001_Schema_Mismatch": {
+    "alert_signal": "CRITICAL: FedEx Shipment Ingestion Pipeline Crashed at 10:15 AM",
+    "logs": [
+      "10:14:01 INFO [IngestionService] Starting batch job #8841 from partner_api",
+      "10:14:05 INFO [IngestionService] Using API_KEY=sk_live_9988776655secret",
+      "10:14:12 WARN [SchemaValidator] Column 'package_weight_kg' expected FLOAT, received STRING ('12.5kg')",
+      "10:14:13 ERROR [DataTransformer] ValueError: could not convert string to float: '12.5kg' at row 402",
+      "10:14:15 CRITICAL [PipelineManager] Job #8841 aborted. 15,000 shipment records stuck in queue."
+    ],
+    "recent_changes": "Partner API updated version from v1.2 to v1.3 at 10:00 AM today.",
+    "past_incidents": "INC-2025-89: Similar string-to-float failure occurred when partner changed weight units."
+  },
+  "INC-002_Rate_Limit_Exceeded": {
+    "alert_signal": "HIGH: Order Tracking Sync Latency > 15 seconds",
+    "logs": [
+      "14:20:01 INFO [TrackingWorker] Syncing 5,000 active parcel statuses",
+      "14:20:03 WARN [ExternalAPI] Response 429 Too Many Requests from tracking-gateway.fedex-internal",
+      "14:20:04 WARN [RetryHandler] Retrying immediately (Attempt 1/5) without backoff...",
+      "14:20:05 ERROR [ExternalAPI] 429 Too Many Requests - Quota limit 100 req/sec exceeded",
+      "14:20:10 CRITICAL [TrackingWorker] Thread pool exhausted due to continuous retry loop."
+    ],
+    "recent_changes": "Cron job schedule changed from every 10 mins to every 1 min by dev_user_rahul.",
+    "past_incidents": "No prior incidents recorded."
+  },
+  "INC-003_False_Alarm_Transient": {
+    "alert_signal": "WARNING: Database Read Latency Spike on Replica-02",
+    "logs": [
+      "03:00:01 INFO [DBMonitor] Health check started on Replica-02",
+      "03:00:02 WARN [DBMonitor] Query response took 2100ms (Threshold: 500ms)",
+      "03:00:04 INFO [BackupService] Automated nightly snapshot completed on Replica-02",
+      "03:00:05 INFO [DBMonitor] Query response back to normal: 45ms",
+      "03:00:10 INFO [DBMonitor] All systems healthy. 0 failed transactions."
+    ],
+    "recent_changes": "None.",
+    "past_incidents": "Nightly backup at 03:00 AM routinely causes a 3-second latency spike."
+  }
+}
