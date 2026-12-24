@@ -2,37 +2,32 @@ import streamlit as st
 import json
 from agent import investigate_incident, mask_sensitive_data
 
-# Page Config
-st.set_page_config(page_title="AutoSense AI - Root Cause Investigator", page_icon="🛡️", layout="wide")
+st.set_page_config(page_title="AutoSense AI - Incident Intelligence Agent", page_icon="🛡️", layout="wide")
 
-# Header
-st.title("🛡️ AutoSense AI: Autonomous Root Cause Investigator")
-st.markdown("**FedEx SMART Center Hackathon (Shaastra 2027) | Level 1: Read-Only Diagnostic Agent**")
-st.info("🔒 **Safety Mode Active:** Read-Only Investigation. No automated mutations or system changes are permitted.")
+st.title("🛡️ AutoSense AI: Autonomous Incident Intelligence Agent")
+st.markdown("**IITM FedEx SMART Center Hackathon (Shaastra 2027) | Team AegisOps**")
+st.info("🔒 **Read-Only Guardrail Active:** Strictly observational diagnosis. Untrusted logs are sandboxed against prompt injections and masked for PII/secrets.")
 
-# Load Sample Logs
 with open("sample_logs.json", "r") as f:
     sample_incidents = json.load(f)
 
-# Sidebar - Incident Selection
-st.sidebar.header("📂 Incident Input Source")
-input_mode = st.sidebar.radio("Choose Input Mode:", ["Select Simulated Incident", "Paste Custom / Hidden Logs"])
+st.sidebar.header("📂 Telemetry Input Source")
+input_mode = st.sidebar.radio("Select Source:", ["Simulated Incidents", "Custom / Hidden Logs (Judge Test)"])
 
 incident_to_analyze = None
 
-if input_mode == "Select Simulated Incident":
-    selected_key = st.sidebar.selectbox("Choose Incident Scenario:", list(sample_incidents.keys()))
+if input_mode == "Simulated Incidents":
+    selected_key = st.sidebar.selectbox("Choose Incident:", list(sample_incidents.keys()))
     incident_to_analyze = sample_incidents[selected_key]
     
-    st.subheader(f"🚨 Alert: {incident_to_analyze['alert_signal']}")
-    with st.expander("📄 View Raw System Telemetry & Logs (Masked)", expanded=True):
-        safe_preview = mask_sensitive_data(json.dumps(incident_to_analyze, indent=2))
-        st.code(safe_preview, language="json")
+    st.subheader(f"🚨 Signal: {incident_to_analyze['alert_signal']}")
+    with st.expander("📄 View Masked Telemetry & Logs", expanded=False):
+        st.code(mask_sensitive_data(json.dumps(incident_to_analyze, indent=2)), language="json")
 else:
-    st.subheader("🧪 Test with Custom / Unseen Incident Logs")
+    st.subheader("🧪 Live Judge Test: Custom / Unseen Incident Logs")
     custom_alert = st.text_input("Alert Signal:", "CRITICAL: Data Warehouse Sync Failed")
     custom_logs = st.text_area("Paste Raw Logs (one per line):", "12:01:10 ERROR [DBConnector] Connection refused on port 5432\n12:01:12 CRITICAL [ETL] Pipeline aborted.")
-    custom_changes = st.text_input("Recent Changes (Optional):", "Firewall rules updated 10 mins ago.")
+    custom_changes = st.text_input("Recent Config / Code Changes:", "Firewall rules updated 10 mins ago.")
     
     incident_to_analyze = {
         "alert_signal": custom_alert,
@@ -41,29 +36,37 @@ else:
         "past_incidents": "Unknown"
     }
 
-# Run Investigation Button
 if st.button("🔍 Run Autonomous Investigation", type="primary"):
-    with st.spinner("🤖 AI Agent is observing logs, checking recent changes, and correlating evidence..."):
+    with st.spinner("🤖 Observing telemetry, building hypotheses, and verifying causal chain..."):
         try:
             diagnosis = investigate_incident(incident_to_analyze)
+            usage = diagnosis.pop("_usage_declaration", {})
             
-            st.success("✅ Root Cause Investigation Complete!")
+            st.success("✅ Investigation & Root Cause Diagnosis Complete!")
             
-            # Top Metrics Row
-            col1, col2, col3 = st.columns(3)
-            col1.metric("Failure Category", diagnosis.get("failure_category", "Unknown"))
-            col2.metric("Affected Component", diagnosis.get("where_it_happened", "Unknown"))
-            col3.metric("Confidence Score", f"{diagnosis.get('confidence_score', 0)}%")
+            # Top Metrics
+            col1, col2, col3, col4 = st.columns(4)
+            col1.metric("Failure Domain", diagnosis.get("failure_category", "Unknown"))
+            col2.metric("Severity", diagnosis.get("severity", "Unknown"))
+            col3.metric("Affected Service", diagnosis.get("where_it_happened", "Unknown"))
+            col4.metric("Confidence", f"{diagnosis.get('confidence_score', 0)}%")
             
-            # Main Diagnosis Card
-            st.markdown("### 🧠 Diagnosis Summary")
+            # Causal Chain & Root Cause
+            st.markdown("### 🧠 Diagnosis & Causal Chain")
             st.write(f"**What Happened:** {diagnosis.get('what_happened')}")
-            st.warning(f"**Root Cause (Why):** {diagnosis.get('root_cause')}")
+            st.info(f"**Causal Chain:** {diagnosis.get('causal_chain')}")
+            st.warning(f"**Root Cause:** {diagnosis.get('root_cause')}")
             
-            # Evidence & Reasoning Columns
+            if diagnosis.get("missing_evidence"):
+                st.error(f"⚠️ **Missing Evidence / Uncertainty Note:** {', '.join(diagnosis.get('missing_evidence'))}")
+            
+            # Timeline, Evidence & Reasoning
             c1, c2 = st.columns(2)
             with c1:
-                st.markdown("### 📌 Supporting Log Evidence")
+                st.markdown("### ⏱️ Reconstructed Timeline")
+                for t in diagnosis.get("timeline", []):
+                    st.write(f"• {t}")
+                st.markdown("### 📌 Verbatim Log Evidence")
                 for ev in diagnosis.get("evidence", []):
                     st.code(ev, language="text")
                     
@@ -71,6 +74,17 @@ if st.button("🔍 Run Autonomous Investigation", type="primary"):
                 st.markdown("### 🪜 Agent Reasoning Trace")
                 for step in diagnosis.get("reasoning_steps", []):
                     st.write(f"- {step}")
+                
+                st.markdown("### 📊 Usage & Model Declaration")
+                st.json(usage)
+            
+            # Download Trace JSON
+            st.download_button(
+                label="📥 Download Diagnostic Trace (JSON)",
+                data=json.dumps({"diagnosis": diagnosis, "usage_declaration": usage}, indent=2),
+                file_name="autosense_diagnostic_trace.json",
+                mime="application/json"
+            )
                     
         except Exception as e:
             st.error(f"Error during investigation: {e}")
